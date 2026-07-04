@@ -37,28 +37,11 @@ def ask_question():
     if not question:
         return jsonify({"error": "Question is required."}), 400
 
-    # TODO:
-    # Replace this starter response by calling answer_question(question).
-    #
-    # Expected return shape:
-    # {
-    #     "answer": "...",
-    #     "sources": [...]
-    # }
-    #
-    # Example:
-    # result = answer_question(question)
-    # return jsonify(result), 200
-
-    return jsonify(
-        {
-            "error": (
-                "The /api/ask route is connected, but the RAG workflow is not implemented yet. "
-                "Complete the TODO in server/app.py."
-            ),
-            "sources": [],
-        }
-    ), 501
+    try:
+        result = answer_question(question)
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({"error": f"An error occurred while processing the question: {str(e)}"}), 500
 
 
 if __name__ == "__main__":

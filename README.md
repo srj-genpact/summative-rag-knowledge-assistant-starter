@@ -149,7 +149,7 @@ In this README, replace the placeholder section below with a short description o
 
 #### Response: Problem Definition
 
-Replace this section with 3–5 sentences that define the problem your assistant helps solve.
+The Local RAG-Powered Knowledge Assistant is designed to help internal company employees quickly and accurately answer questions regarding onboarding steps, security practices, workplace policies, and product support guidelines. By using a local Retrieval-Augmented Generation (RAG) system, it avoids the risk of leaking confidential internal documents to third-party public AI services while ensuring that the assistant's responses are completely grounded in approved, verified source materials. This source-backed architecture prevents hallucinations, builds employee trust, and ensures full policy compliance across all organizational departments.
 
 ---
 
@@ -181,18 +181,26 @@ You do not need to build a new frontend from scratch. Use the provided frontend 
 
 #### Response: Design Notes
 
-Replace this section with a short outline or diagram showing how the parts of your application connect.
-
-Example:
-
 ```text
-User browser
-→ React frontend
-→ Flask /api/ask route
-→ RAG workflow
-→ Vector database retrieval
-→ Model service
-→ Answer and sources returned to frontend
+[User Browser (React UI)]
+   │
+   ▼ (POST /api/ask)
+[Flask Backend (server/app.py)]
+   │
+   ▼ (calls answer_question)
+[RAG Service (server/rag_service.py)]
+   │
+   ├─► [Vector Store (server/vector_store.py)] ──► Query Chroma DB (Persistent Client)
+   │                                                 ▲ (uses get_embedding via Ollama /api/embed)
+   │
+   ▼ (builds prompt with retrieved context chunks)
+[Ollama Model Service (llama3.2 via /api/generate)]
+   │
+   ▼ (returns structured answer response)
+[Flask Backend (returns response JSON with answer & sources)]
+   │
+   ▼
+[User Browser (displays answers and clickable sources)]
 ```
 
 ---
@@ -232,13 +240,11 @@ Refine your code based on what you find.
 
 #### Response: Sample Questions and Observations
 
-Replace this section with at least three sample questions and a short note about the answer and sources returned.
-
 | Sample Question | Was the Answer Relevant? | Were Useful Sources Returned? | Notes |
 |---|---|---|---|
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| What should I do if I cannot log into the product dashboard? | Yes, extremely relevant. | Yes, returned `product_support.txt` and `onboarding.txt`. | Answered with clear, role-specific troubleshooting instructions for both customers and employees. |
+| Why are source-backed answers important? | Yes, extremely relevant. | Yes, returned `workplace_faq.txt` and `product_support.txt`. | Correctly extracted reasons explaining how sources help users verify outdated/unsupported information and decide on trustworthiness. |
+| What should employees do with suspicious emails? | Yes, extremely relevant. | Yes, returned `security_guidelines.txt` and others. | Grounded perfectly in security policies; advised not clicking links, reporting, and disconnecting if link was clicked. |
 
 ---
 
@@ -464,26 +470,12 @@ You may make small edits to the source files if allowed or instructed to by your
 
 ## RAG Workflow Description
 
-Replace this section with a short explanation of your completed RAG workflow.
-
-Your explanation should include:
-
-- How the app receives a question
-- How the app retrieves relevant chunks
-- How the prompt is built
-- How the model service is called
-- How the answer and sources are returned
-
-Suggested format:
-
-```text
-The frontend sends the user's question to the Flask /api/ask route.
-The backend sends the question to the RAG service.
-The RAG service retrieves relevant chunks from the vector database.
-The retrieved chunks are combined with the user's question in a prompt.
-The prompt is sent to the model service.
-The backend returns the generated answer and supporting sources to the frontend.
-```
+The RAG workflow operates through the following sequence:
+1. **Request Reception**: The React frontend sends a user's question as a JSON payload to the Flask `/api/ask` route.
+2. **Context Retrieval**: The backend invokes `answer_question` in the RAG service, which uses the vector store client to query ChromaDB. The question is embedded using the `nomic-embed-text` model on the local model service, and Chroma is queried for the top `K=3` most relevant text chunks.
+3. **Prompt Construction**: The retrieved document chunks, along with their metadata (file source, section title, and chunk index), are formatted into a structured context block. This context is combined with the user's question inside a system prompt enforcing factual grounding.
+4. **Answer Generation**: The constructed prompt is sent as a non-streaming POST request to the local model service `/api/generate` endpoint using the `llama3.2` model.
+5. **Structured Response**: The backend receives the model's response and returns a structured JSON object containing both the text answer and the metadata of the supporting sources to the React client for visual display.
 
 ---
 
@@ -503,25 +495,18 @@ Record your observations in the table below.
 
 | Sample Question | Was the Answer Relevant? | Were Useful Sources Returned? | Notes |
 |---|---|---|---|
-|  |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| What should I do if I cannot log into the product dashboard? | Yes, extremely relevant. | Yes, returned `product_support.txt` and `onboarding.txt`. | Answered with clear, role-specific troubleshooting instructions for both customers and employees. |
+| Why are source-backed answers important? | Yes, extremely relevant. | Yes, returned `workplace_faq.txt` and `product_support.txt`. | Correctly extracted reasons explaining how sources help users verify outdated/unsupported information and decide on trustworthiness. |
+| What should employees do with suspicious emails? | Yes, extremely relevant. | Yes, returned `security_guidelines.txt` and others. | Grounded perfectly in security policies; advised not clicking links, reporting, and disconnecting if link was clicked. |
 
 ---
 
 ## Known Limitations or Future Improvements
 
-Replace this section with notes after completing your project.
-
-Examples:
-
-- Improve chunking for longer documents.
-- Add clearer source display in the frontend.
-- Save chat history in a local database.
-- Add user feedback for helpful or unhelpful answers.
-- Improve prompt instructions for unsupported questions.
-- Expand the knowledge base with additional approved documents.
-- Improve error handling when the model service is unavailable.
+- **Basic Semantic Search Tuning**: The current vector storage utilizes default distance metrics without reranking or hybrid search (combining BM25). Implementing hybrid keyword-semantic search would improve retrieval precision.
+- **Dynamic Chunking**: The current workflow splits text files into fixed-size word windows with static overlap. Moving to hierarchical chunking or layout-aware markdown chunking would keep context blocks more coherent.
+- **Ollama Error Handling & Fallbacks**: If the local Ollama service becomes unresponsive, the application currently raises an exception. A resilient fallback system (e.g. offline rule-based templates or caching common queries) would improve reliability.
+- **Expanded File Support**: The system only processes `.txt` files. Supporting PDF, markdown, and docx files would expand the internal database's usefulness.
 
 ---
 
